@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Action Verb Hero</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Bungee+Inline&family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Comic Neue', cursive;
+            background-color: #f8fafc;
+            color: #1e293b;
+            padding-top: 100px;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        h1 { font-family: 'Bungee Inline', cursive; }
+
+        /* Card Styles */
+        .verb-card {
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid #e2e8f0;
+            background: white;
+            user-select: none;
+            position: relative;
+        }
+
+        .verb-card:hover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+
+        .verb-card.correct {
+            border-color: #22c55e;
+            background-color: #f0fdf4;
+            z-index: 10;
+        }
+
+        /* The Moving Character */
+        #character {
+            position: fixed;
+            width: 80px;
+            height: 80px;
+            font-size: 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            pointer-events: none;
+            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 5px 15px rgba(0,0,0,0.2));
+        }
+
+        /* Animations */
+        @keyframes jump {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-30px); }
+        }
+        .anim-jump { animation: jump 0.4s ease infinite; }
+
+        @keyframes dance {
+            0% { transform: rotate(-15deg); }
+            100% { transform: rotate(15deg); }
+        }
+        .anim-dance { animation: dance 0.3s ease-in-out infinite alternate; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .anim-wrong { animation: shake 0.4s ease; }
+
+        /* HUD */
+        #hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 150;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-bottom: 3px solid #3b82f6;
+        }
+
+        .star {
+            font-size: 1.5rem;
+            color: #cbd5e1;
+            transition: all 0.3s;
+        }
+        .star.earned {
+            color: #fbbf24;
+            transform: scale(1.2);
+            text-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+        }
+
+        .speech-icon {
+            width: 28px;
+            height: 28px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .speech-icon:hover { transform: scale(1.2); }
+
+        .btn-listen {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            box-shadow: 0 4px 15px rgba(29, 78, 216, 0.3);
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- HUD -->
+    <div id="hud" class="p-3 flex justify-between items-center shadow-lg">
+        <div class="flex items-center gap-4">
+            <div id="star-container" class="flex gap-1">
+                <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+                <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+                <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+                <span class="star">★</span>
+            </div>
+            <div class="font-bold text-blue-600 bg-blue-50 px-4 py-1 rounded-full border border-blue-200">
+                Found: <span id="score">0</span> / 10
+            </div>
+        </div>
+        <div class="flex gap-2" id="badge-shelf">
+            <!-- Badges injected here -->
+        </div>
+    </div>
+
+    <!-- The Hero Character -->
+    <div id="character">🧍</div>
+
+    <div class="max-w-5xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-6">
+            <h1 class="text-3xl md:text-5xl text-blue-600 mb-4 uppercase">Action Verb Hero</h1>
+            <div class="btn-listen p-5 rounded-3xl inline-block mb-4 transform hover:scale-105 transition active:scale-95 cursor-pointer" onclick="playTargetWord()">
+                <div class="flex items-center gap-4">
+                    <span class="text-5xl">🔊</span>
+                    <div class="text-left text-white">
+                        <p class="font-bold text-xl uppercase">Listen & Find</p>
+                        <p class="text-blue-100 text-sm">استمع وابحث عن الكلمة</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Card Grid -->
+        <div id="card-grid" class="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <!-- 10 Cards injected by JS -->
+        </div>
+
+        <!-- Feedback UI -->
+        <div id="feedback-msg" class="text-center mt-8 h-10 text-3xl font-black transition-all opacity-0">
+            GREAT! 🌟
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="win-modal" class="fixed inset-0 bg-slate-900/90 hidden z-[2000] flex items-center justify-center p-6">
+        <div class="bg-white p-10 rounded-[3rem] text-center max-w-sm border-8 border-yellow-400 animate-bounce">
+            <div class="text-9xl mb-4">🏆</div>
+            <h2 class="text-3xl font-black text-blue-600 mb-2">VERB HERO!</h2>
+            <p class="text-slate-600 mb-8 text-lg">You found all 10 actions! Amazing!</p>
+            <button onclick="location.reload()" class="bg-blue-600 text-white w-full py-4 rounded-full font-black text-xl shadow-lg hover:bg-blue-700 transition">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const verbList = [
+            { id: 'jump', en: 'jump', ar: 'يقفز', emoji: '🤸' },
+            { id: 'run', en: 'run', ar: 'يجري', emoji: '🏃' },
+            { id: 'dance', en: 'dance', ar: 'يرقص', emoji: '💃' },
+            { id: 'sleep', en: 'sleep', ar: 'ينام', emoji: '😴' },
+            { id: 'eat', en: 'eat', ar: 'يأكل', emoji: '🍎' },
+            { id: 'swim', en: 'swim', ar: 'يسبح', emoji: '🏊' },
+            { id: 'clap', en: 'clap', ar: 'يصفق', emoji: '👏' },
+            { id: 'wave', en: 'wave', ar: 'يلوح', emoji: '👋' },
+            { id: 'read', en: 'read', ar: 'يقرأ', emoji: '📚' },
+            { id: 'climb', en: 'climb', ar: 'يتسلق', emoji: '🧗' }
+        ];
+
+        let targetVerb = null;
+        let score = 0;
+        let canClick = true;
+        let solvedVerbs = [];
+
+        function speak(text, lang) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = lang;
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function playTargetWord() {
+            if (!targetVerb) return;
+            speak(targetVerb.en, "en-US");
+            setTimeout(() => speak(targetVerb.ar, "ar-SA"), 1000);
+        }
+
+        function createCards() {
+            const grid = document.getElementById('card-grid');
+            grid.innerHTML = "";
+            
+            const shuffled = [...verbList].sort(() => Math.random() - 0.5);
+            
+            shuffled.forEach(verb => {
+                const card = document.createElement('div');
+                card.className = "verb-card p-4 rounded-[2rem] text-center shadow-md";
+                card.id = `card-${verb.id}`;
+                card.innerHTML = `
+                    <div class="text-5xl mb-2">${verb.emoji}</div>
+                    <div class="font-black text-lg text-slate-700 uppercase">${verb.en}</div>
+                    <div class="text-xs text-slate-400 font-bold mb-3">${verb.ar}</div>
+                    <div class="flex justify-center gap-2">
+                        <img src="https://placehold.co/32x32/3b82f6/ffffff?text=E" class="speech-icon" onclick="event.stopPropagation(); speak('${verb.en}', 'en-US')">
+                        <img src="https://placehold.co/32x32/16a34a/ffffff?text=A" class="speech-icon" onclick="event.stopPropagation(); speak('${verb.ar}', 'ar-SA')">
+                    </div>
+                `;
+                card.onclick = (e) => handleChoice(verb, card, e);
+                grid.appendChild(card);
+            });
+        }
+
+        function initRound() {
+            canClick = true;
+            
+            // Filter out already solved verbs
+            const remaining = verbList.filter(v => !solvedVerbs.includes(v.id));
+            
+            if (remaining.length === 0) {
+                setTimeout(showWin, 800);
+                return;
+            }
+
+            targetVerb = remaining[Math.floor(Math.random() * remaining.length)];
+            
+            document.querySelectorAll('.verb-card').forEach(c => c.classList.remove('correct'));
+            playTargetWord();
+        }
+
+        function handleChoice(verb, cardElement, event) {
+            if (!canClick) return;
+
+            const char = document.getElementById('character');
+            const rect = cardElement.getBoundingClientRect();
+            
+            // Move character to card position
+            char.style.left = (rect.left + (rect.width / 2) - 40) + 'px';
+            char.style.top = (rect.top + (rect.height / 2) - 40) + 'px';
+
+            if (verb.id === targetVerb.id) {
+                // CORRECT
+                canClick = false;
+                score++;
+                solvedVerbs.push(verb.id);
+                cardElement.classList.add('correct');
+                
+                // Visual & Audio Feedback
+                char.innerText = verb.emoji;
+                char.classList.add(score % 2 === 0 ? 'anim-dance' : 'anim-jump');
+                speak("Correct! " + verb.en, "en-US");
+                
+                const feedback = document.getElementById('feedback-msg');
+                feedback.innerText = "EXCELLENT! 🌟";
+                feedback.style.opacity = "1";
+                feedback.className = "text-center mt-8 text-3xl font-black text-green-500 scale-110 transition-all";
+
+                updateHUD();
+                
+                setTimeout(() => {
+                    feedback.style.opacity = "0";
+                    char.className = "";
+                    char.innerText = "🧍";
+                    initRound();
+                }, 2000);
+            } else {
+                // WRONG
+                char.classList.add('anim-wrong');
+                speak("Not that one. Try again!", "en-US");
+                setTimeout(() => char.classList.remove('anim-wrong'), 500);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('score').innerText = score;
+            const stars = document.querySelectorAll('.star');
+            if (score <= stars.length) {
+                stars[score - 1].classList.add('earned');
+            }
+            
+            // Milestones
+            if (score === 3) addBadge('🥉');
+            if (score === 7) addBadge('🥈');
+            if (score === 10) addBadge('🥇');
+        }
+
+        function addBadge(emoji) {
+            const shelf = document.getElementById('badge-shelf');
+            const span = document.createElement('span');
+            span.className = "text-3xl animate-bounce bg-white rounded-full p-1 shadow-sm";
+            span.innerText = emoji;
+            shelf.appendChild(span);
+        }
+
+        function showWin() {
+            document.getElementById('win-modal').classList.remove('hidden');
+            speak("Congratulations Hero! You are a verb master!", "en-US");
+        }
+
+        // Initialize Character position
+        function resetChar() {
+            const char = document.getElementById('character');
+            char.style.left = '50%';
+            char.style.top = '50%';
+            char.style.transform = 'translate(-50%, -50%)';
+        }
+
+        window.onload = () => {
+            createCards();
+            resetChar();
+            initRound();
+        };
+    </script>
+</body>
+</html>
